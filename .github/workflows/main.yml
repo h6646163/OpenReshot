@@ -1,0 +1,26 @@
+name: Build OpenReshot IPA
+on: [workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode Project
+        run: |
+          cd ios
+          xcodegen generate
+      - name: Build Unsigned IPA
+        run: |
+          cd ios
+          xcodebuild -project OpenReshot.xcodeproj -scheme OpenReshot -sdk iphoneos -configuration Release -archivePath $PWD/build/OpenReshot.xcarchive archive CODE_SIGNING_ALLOWED=NO
+          mkdir Payload
+          cp -r $PWD/build/OpenReshot.xcarchive/Products/Applications/*.app Payload/
+          zip -r OpenReshot.ipa Payload
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenReshot-unsigned-ipa
+          path: OpenReshot.ipa
