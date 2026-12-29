@@ -68,14 +68,17 @@ enum SharpComputeBackend: String {
             return .cpuOnly
         }
 
-        return .cpuOnly
+        // Default to GPU: cpuOnly makes the 1536x1536 ViT run for minutes
+        // on CPU and risks watchdog/jetsam kills on sideloaded builds
+        // without the increased-memory-limit entitlement.
+        return .cpuAndGPU
     }
 }
 
 /// Loads the reconstruction model and runs the network.
 final class SharpModel {
     static let defaultInternalResolution = 1536
-    static let workingImageMaxLongEdge = 3072
+    static let workingImageMaxLongEdge = 2048
     private static let outputNames = ["mean", "scale", "quat", "color", "opacity"]
     private let model: MLModel
     let internalResolution: Int
