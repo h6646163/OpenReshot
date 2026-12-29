@@ -158,6 +158,13 @@ final class SharpModel {
     }
 
     private func makePredictionOutputBackingsIfEnabled() -> SharpOutputBackings? {
+        // E5/GPU execution rejects the custom page-aligned output backings
+        // with an uncaught NSException in _prepareForInputFeatures.
+        // Let Core ML allocate outputs itself on the GPU path.
+        guard backend != .cpuAndGPU else {
+            print("🧪 [OpenReshot] Core ML outputBackings disabled for GPU backend")
+            return nil
+        }
         guard !OpenReshotDebugFlags.noOutputBackings else {
             print("🧪 [OpenReshot] Core ML outputBackings disabled")
             return nil
