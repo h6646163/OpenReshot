@@ -450,7 +450,7 @@ enum RenderQuality: String, CaseIterable, Identifiable {
         case .high:
             return 1_200_000
         case .smooth:
-            return 320_000
+            return 150_000
         }
     }
 
@@ -459,7 +459,7 @@ enum RenderQuality: String, CaseIterable, Identifiable {
         case .high:
             return 2.0
         case .smooth:
-            return 1.35
+            return 1.0
         }
     }
 
@@ -865,7 +865,7 @@ final class AppState: ObservableObject {
     @Published var rendererReady = false
     @Published var inputImage: UIImage?
     @Published var imageAspect: CGFloat = 1
-    @Published var quality: RenderQuality = .high
+    @Published var quality: RenderQuality = .smooth
     @Published var sheenAmount: CGFloat = 0
     @Published var sheenTiltX: CGFloat = 0
     @Published var sheenTiltY: CGFloat = 0
@@ -876,6 +876,9 @@ final class AppState: ObservableObject {
     @Published var reconstructingFrame = false
     @Published var processFailed = false
     @Published var processFailureKind: ProcessFailureKind?
+    @Published var lastReconstructError: String?
+    @Published var reconstructStartDate: Date?
+    @Published var reconstructStage: String = ""
     @Published var capturedFrame: UIImage?
     @Published var resultImage: UIImage?
     @Published var saveState: SaveState = .idle
@@ -1391,6 +1394,8 @@ final class AppState: ObservableObject {
         sheenTiltY = 0
         motionTilt = .zero
         reconstructingScene = hasInstalledModel
+        reconstructStartDate = hasInstalledModel ? Date() : nil
+        reconstructStage = hasInstalledModel ? "加载模型" : ""
         reconstructingFrame = false
         processFailed = !hasInstalledModel
         processFailureKind = hasInstalledModel ? nil : .missingModel
@@ -1412,6 +1417,7 @@ final class AppState: ObservableObject {
                 var output: SharpOutput? = try {
                     OpenReshotMemoryProbe.log("before model load")
                     print("✅ [OpenReshot] running Core ML inference (\(selectedQuality.title))…")
+                    DispatchQueue.main.async { self.reconstructStage = "模型推理中（CPU）" }
                     let t0 = Date()
                     let model = try OpenReshotMemoryProbe.measure("MLModel load") {
                         try self.loadCachedModel()
@@ -1442,6 +1448,7 @@ final class AppState: ObservableObject {
                     guard let sharpOutput = output else {
                         throw err("empty reconstruction output")
                     }
+                    DispatchQueue.main.async { self.reconstructStage = "生成空间点云" }
                     OpenReshotMemoryProbe.log("before PLY write")
                     fileResult = try Self.waitForAsync {
                         try await GaussianCloud.writePLY(from: sharpOutput, quality: selectedQuality, to: tempSplatURL)
@@ -1507,10 +1514,12 @@ final class AppState: ObservableObject {
                 }
             } catch {
                 print("❌ [OpenReshot] reconstruct error: \(error)")
+                let errorText = String(describing: error)
                 DispatchQueue.main.async {
                     guard self.activeTaskID == requestID, self.reconstructionRequestID == requestID else { return }
                     self.reconstructingScene = false
                     self.processFailed = true
+                    self.lastReconstructError = errorText
                     self.processFailureKind = .reconstruction
                     self.status = ""
                 }
@@ -3735,6 +3744,9 @@ struct ContentView: View {
         case .missingModel:
             return "需要下载模型后构建空间".localized
         case .reconstruction, nil:
+            if let detail = app.lastReconstructError, !detail.isEmpty {
+                return "构建失败: \(detail)"
+            }
             return "构建失败,请检查模型或重试".localized
         }
     }
@@ -5044,6 +5056,30 @@ struct ContentView: View {
                 .blur(radius: 40)
                 .opacity(0.50)
                 .blendMode(.screen)
+
+                VStack {
+                    Spacer()
+                    if let start = app.reconstructStartDate {
+                        let elapsed = max(0, timeline.date.timeIntervalSince(start))
+                        let fraction = min(0.95, elapsed / 180.0)
+                        VStack(spacing: 8) {
+                            Text(app.reconstructStage.isEmpty ? "构建空间中" : app.reconstructStage)
+                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.white)
+                            ProgressView(value: fraction)
+                                .progressViewStyle(.linear)
+                                .tint(.white)
+                            Text("已用 \(Int(elapsed)) 秒 · 进度为估算，请勿切后台")
+                                .font(.system(size: 12, weight: .medium, design: .rounded))
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
+                        .padding(.horizontal, 28)
+                        .padding(.vertical, 16)
+                        .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 28)
+                    }
+                }
             }
         }
         .transition(.opacity)

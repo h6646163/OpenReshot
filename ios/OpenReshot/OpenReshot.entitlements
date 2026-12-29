@@ -5,7 +5,5 @@
 	<!-- The 1536x1536 ViT activations push memory; ask iOS for the higher per-app cap. -->
 	<key>com.apple.developer.kernel.increased-memory-limit</key>
 	<true/>
-	<key>com.apple.developer.kernel.extended-virtual-addressing</key>
-	<true/>
 </dict>
 </plist>
