@@ -1,26 +1,61 @@
 name: Build OpenReshot IPA
-on: [workflow_dispatch]
+
+on:
+  workflow_dispatch:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
       - name: Install XcodeGen
         run: brew install xcodegen
-      - name: Generate Xcode Project
+
+      - name: Generate project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: ios
         run: |
-          cd ios
-          xcodegen generate
-      - name: Build Unsigned IPA
+          set -euo pipefail
+          xcodebuild -project OpenReshot.xcodeproj \
+            -scheme OpenReshot \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package and verify IPA
+        working-directory: ios
         run: |
-          cd ios
-          xcodebuild -project OpenReshot.xcodeproj -scheme OpenReshot -sdk iphoneos -configuration Release -archivePath $PWD/build/OpenReshot.xcarchive archive CODE_SIGNING_ALLOWED=NO
-          mkdir Payload
-          cp -r $PWD/build/OpenReshot.xcarchive/Products/Applications/*.app Payload/
-          zip -r OpenReshot.ipa Payload
-      - name: Upload IPA
-        uses: actions/upload-artifact@v4
+          set -euo pipefail
+          APP=$(find build -name "Reshot.app" -path "*Release-iphoneos*" | head -1)
+          if [ -z "$APP" ]; then
+            echo "Reshot.app not found; listing built apps:"
+            find build -name "*.app" || true
+            exit 1
+          fi
+          echo "App: $APP"
+          rm -rf Payload OpenReshot-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r OpenReshot-unsigned.ipa Payload
+          unzip -l OpenReshot-unsigned.ipa | head -30
+          shasum -a 256 OpenReshot-unsigned.ipa
+          cp OpenReshot/OpenReshot.entitlements ./OpenReshot.entitlements
+
+      - uses: actions/upload-artifact@v4
         with:
           name: OpenReshot-unsigned-ipa
-          path: OpenReshot.ipa
+          path: |
+            ios/OpenReshot-unsigned.ipa
+            ios/OpenReshot.entitlements
