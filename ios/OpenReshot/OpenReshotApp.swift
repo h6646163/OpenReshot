@@ -3272,8 +3272,8 @@ struct ContentView: View {
     }
 
     private func emptyHome(size: CGSize) -> some View {
-        let scale = min(max(min(size.width / 402, size.height / 874), 0.78), 1.08)
-        let stageWidth = min(size.width - 44, 330 * scale)
+        let scale = min(max(min(size.width / 402, size.height / 874) * 1.15, 0.78), 1.24)
+        let stageWidth = min(size.width - 28, 360 * scale)
         let stageHeight = 452 * scale
 
         return ZStack {
@@ -3498,7 +3498,7 @@ struct ContentView: View {
     }
 
     private func twilightPhotoFlow(size: CGSize) -> some View {
-        let scale = min(max(min(size.width / 402, size.height / 874), 0.78), 1.08)
+        let scale = min(max(min(size.width / 402, size.height / 874) * 1.15, 0.78), 1.24)
         let photoTopInset = 66 * scale
         let bottomInset: CGFloat = 0
         let bottomActionHeight = bottomActionSlotHeight(scale: scale)
@@ -5546,6 +5546,8 @@ struct SettingsView: View {
                             }
                             geminiSection
                                 .padding(.top, 34)
+                            aboutSection
+                                .padding(.top, 34)
 
                             Spacer(minLength: 70)
                         }
@@ -5623,6 +5625,28 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 24)
         .padding(.top, 8)
+    }
+
+    private var aboutSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionLabel("关于")
+
+            settingsCard {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("OpenReshot 优化版")
+                        .font(.system(size: 16, weight: .semibold, design: .rounded))
+                        .foregroundStyle(SettingsSheetStyle.primaryText)
+
+                    Text("原作者：kellyvv\n修改优化：黄大爷（h6646163）\n优化内容：GPU 推理、内存权限、界面放大")
+                        .font(.system(size: 13, weight: .regular, design: .rounded))
+                        .foregroundStyle(SettingsSheetStyle.secondaryText)
+                        .lineSpacing(4)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 18)
+            }
+        }
     }
 
     private var modelSection: some View {
